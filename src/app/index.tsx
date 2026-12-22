@@ -1,98 +1,133 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BotaoGrande } from '@/components/BotaoGrande';
+import { FALAS } from '@/constants/falas';
+import { CORES, FONTES } from '@/constants/tema';
+import type { Dificuldade } from '@/logic/tipos';
+import { temJogoSalvo } from '@/services/armazenamento';
+import { falar, pararFala } from '@/services/fala';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+export default function TelaInicial() {
+  const [temSave, setTemSave] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let ativo = true;
+
+      async function verificarSave() {
+        const existe = await temJogoSalvo();
+        if (ativo) {
+          setTemSave(existe);
+        }
+      }
+
+      void verificarSave();
+      falar(FALAS.BEM_VINDO);
+
+      return () => {
+        ativo = false;
+        pararFala();
+      };
+    }, [])
   );
-}
 
-export default function HomeScreen() {
+  function iniciarJogo(dificuldade: Dificuldade) {
+    router.push({
+      pathname: '/jogo',
+      params: { dificuldade },
+    });
+  }
+
+  function continuarJogo() {
+    falar(FALAS.CONTINUAR);
+    router.push({
+      pathname: '/jogo',
+      params: { continuar: '1' },
+    });
+  }
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        bounces={false}
+      >
+        <Text
+          maxFontSizeMultiplier={FONTES.MAX_FONT_MULTIPLIER}
+          accessibilityRole="header"
+          style={styles.titulo}
+        >
+          SUDOKU
+        </Text>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+        <View style={styles.botoes}>
+          {temSave ? (
+            <BotaoGrande
+              titulo="CONTINUAR JOGO"
+              variante="preto"
+              accessibilityLabel={FALAS.CONTINUAR}
+              onPress={continuarJogo}
+              style={styles.botao}
+            />
+          ) : null}
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+          <BotaoGrande
+            titulo="FÁCIL"
+            variante={temSave ? 'branco' : 'preto'}
+            accessibilityLabel={FALAS.BOTAO_FACIL}
+            onPress={() => iniciarJogo('facil')}
+            style={styles.botao}
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+          <BotaoGrande
+            titulo="MÉDIO"
+            variante="branco"
+            accessibilityLabel={FALAS.BOTAO_MEDIO}
+            onPress={() => iniciarJogo('medio')}
+            style={styles.botao}
+          />
+
+          <BotaoGrande
+            titulo="DIFÍCIL"
+            variante="branco"
+            accessibilityLabel={FALAS.BOTAO_DIFICIL}
+            onPress={() => iniciarJogo('dificil')}
+            style={styles.botao}
+          />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    backgroundColor: CORES.BRANCO,
   },
-  heroSection: {
-    alignItems: 'center',
+  container: {
+    flexGrow: 1,
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    gap: 32,
   },
-  title: {
+  titulo: {
+    fontFamily: FONTES.FAMILIA,
+    fontWeight: FONTES.PESO_NEGRITO,
+    fontSize: FONTES.TAMANHO_TITULO,
+    color: CORES.PRETO,
     textAlign: 'center',
   },
-  code: {
-    textTransform: 'uppercase',
+  botoes: {
+    width: '100%',
+    gap: 18,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  botao: {
+    minHeight: 88,
+    width: '100%',
   },
 });
